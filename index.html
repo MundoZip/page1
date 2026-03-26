@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Descomposición LU - Métodos Numéricos</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 30px;
+            max-width: 1200px;
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 1.8rem;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        select, input {
+            padding: 8px 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .matrix-section {
+            margin: 25px 0;
+            overflow-x: auto;
+        }
+
+        table {
+            margin: 0 auto;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            text-align: center;
+        }
+
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+        }
+
+        input.matrix-input {
+            width: 70px;
+            text-align: center;
+            padding: 6px;
+            font-size: 14px;
+        }
+
+        .results {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .result-section {
+            margin: 15px 0;
+        }
+
+        .result-title {
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+        }
+
+        .error {
+            color: #e74c3c;
+            background: #fef0ef;
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        .success {
+            color: #27ae60;
+            background: #e8f5e9;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .matrix-display {
+            font-family: monospace;
+            font-size: 14px;
+            display: inline-block;
+            margin: 5px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            input.matrix-input {
+                width: 50px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Descomposición LU</h1>
+        <div class="subtitle">Métodos: Doolittle | Crout | Cholesky</div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label>Tamaño de matriz:</label>
+                <input type="number" id="matrixSize" min="2" max="6" value="3" style="width: 70px;">
+            </div>
+            <div class="control-group">
+                <label>Método:</label>
+                <select id="method">
+                    <option value="doolittle">Doolittle (L diagonal 1)</option>
+                    <option value="crout">Crout (U diagonal 1)</option>
+                    <option value="cholesky">Cholesky (Simétrica definida positiva)</option>
+                </select>
+            </div>
+            <button onclick="generateMatrices()">Generar matriz</button>
+            <button onclick="solveLU()">🔍 Resolver</button>
+            <button onclick="loadExample()">📝 Cargar ejemplo</button>
+        </div>
+
+        <div class="matrix-section">
+            <h3>Matriz A y vector b</h3>
+            <div id="matrixInputs"></div>
+        </div>
+
+        <div id="results" class="results" style="display: none;"></div>
+    </div>
+
+    <script>
+        let currentSize = 3;
+        let A = [];
+        let b = [];
+
+        // Ejemplo del problema
+        const exampleA = [
+            [10, 2, -1],
+            [-3, -6, 2],
+            [1, 1, 5]
+        ];
+        const exampleB = [27, -61.5, -21.5];
+
+        function generateMatrices() {
+            const size = parseInt(document.getElementById('matrixSize').value);
+            if (size < 2 || size > 6) {
+                alert('El tamaño debe estar entre 2 y 6');
+                return;
+            }
+            currentSize = size;
+            
+            const container = document.getElementById('matrixInputs');
+            let html = '<table>';
+            
+            // Encabezados
+            html += '<tr><th></th>';
+            for (let i = 0; i < currentSize; i++) {
+                html += `<th>x${i+1}</th>`;
+            }
+            html += '<th>b</th></tr>';
+            
+            // Filas
+            for (let i = 0; i < currentSize; i++) {
+                html += `<tr><th>Ecuación ${i+1}</th>`;
+                for (let j = 0; j < currentSize; j++) {
+                    html += `<td><input type="number" class="matrix-input" id="a_${i}_${j}" step="any" value="${i === j ? 1 : 0}"></td>`;
+                }
+                html += `<td><input type="number" class="matrix-input" id="b_${i}" step="any" value="0"></td>`;
+                html += '</tr>';
+            }
+            html += '</table>';
+            container.innerHTML = html;
+            
+            document.getElementById('results').style.display = 'none';
+        }
+
+        function loadExample() {
+            if (currentSize !== 3) {
+                document.getElementById('matrixSize').value = 3;
+                generateMatrices();
+            }
+            
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    const input = document.getElementById(`a_${i}_${j}`);
+                    if (input) input.value = exampleA[i][j];
+                }
+                const bInput = document.getElementById(`b_${i}`);
+                if (bInput) bInput.value = exampleB[i];
+            }
+            
+            solveLU();
+        }
+
+        function readMatrices() {
+            A = [];
+            b = [];
+            for (let i = 0; i < currentSize; i++) {
+                A[i] = [];
+                for (let j = 0; j < currentSize; j++) {
+                    const val = parseFloat(document.getElementById(`a_${i}_${j}`).value);
+                    A[i][j] = isNaN(val) ? 0 : val;
+                }
+                const bVal = parseFloat(document.getElementById(`b_${i}`).value);
+                b[i] = isNaN(bVal) ? 0 : bVal;
+            }
+        }
+
+        function matrixMultiply(L, U) {
+            const n = L.length;
+            const result = Array(n).fill().map(() => Array(n).fill(0));
+            for (let i = 0; i < n; i++) {
+                for (let j = 0; j < n; j++) {
+                    for (let k = 0; k < n; k++) {
+                        result[i][j] += L[i][k] * U[k][j];
+                    }
+                }
+            }
+            return result;
+        }
+
+        function formatMatrix(matrix, decimals = 4) {
+            if (!matrix || matrix.length === 0) return '[]';
+            return matrix.map(row => 
+                `[${row.map(v => v.toFixed(decimals)).join(', ')}]`
+            ).join('\n');
+        }
+
+        function solveDoolittle() {
+            const n = currentSize;
+            const L = Array(n).fill().map(() => Array(n).fill(0));
+            const U = Array(n).fill().map(() => Array(n).fill(0));
+            
+            for (let i = 0; i < n; i++) {
+                L[i][i] = 1;
+            }
+            
+            for (let j = 0; j < n; j++) {
+                for (let i = 0; i <= j; i++) {
+                    let sum = 0;
+                    for (let k = 0; k < i; k++) {
+                        sum += L[i][k] * U[k][j];
+                    }
+                    U[i][j] = A[i][j] - sum;
+                }
+                
+                for (let i = j + 1; i < n; i++) {
+                    let sum = 0;
+                    for (let k = 0; k < j; k++) {
+                        sum += L[i][k] * U[k][j];
+                    }
+                    if (Math.abs(U[j][j]) < 1e-10) {
+                        throw new Error('Matriz singular o casi singular. No se puede continuar.');
+                    }
+                    L[i][j] = (A[i][j] - sum) / U[j][j];
+                }
+            }
+            
+            return { L, U };
+        }
+
+        function solveCrout() {
+            const n = currentSize;
+            const L = Array(n).fill().map(() => Array(n).fill(0));
+            const U = Array(n).fill().map(() => Array(n).fill(0));
+            
+            for (let i = 0; i < n; i++) {
+                U[i][i] = 1;
+            }
+            
+            for (let j = 0; j < n; j++) {
+                for (let i = j; i < n; i++) {
+                    let sum = 0;
+                    for (let k = 0; k < j; k++) {
+                        sum += L[i][k] * U[k][j];
+                    }
+                    L[i][j] = A[i][j] - sum;
+                }
+                
+                for (let i = j + 1; i < n; i++) {
+                    let sum = 0;
+                    for (let k = 0; k < j; k++) {
+                        sum += L[j][k] * U[k][i];
+                    }
+                    if (Math.abs(L[j][j]) < 1e-10) {
+                        throw new Error('Matriz singular o casi singular.');
+                    }
+                    U[j][i] = (A[j][i] - sum) / L[j][j];
+                }
+            }
+            
+            return { L, U };
+        }
+
+        function solveCholesky() {
+            const n = currentSize;
+            
+            // Verificar simetría
+            for (let i = 0; i < n; i++) {
+                for (let j = 0; j < n; j++) {
+                    if (Math.abs(A[i][j] - A[j][i]) > 1e-8) {
+                        throw new Error('La matriz no es simétrica. Cholesky requiere matriz simétrica.');
+                    }
+                }
+            }
+            
+            const L = Array(n).fill().map(() => Array(n).fill(0));
+            
+            for (let i = 0; i < n; i++) {
+                for (let j = 0; j <= i; j++) {
+                    let sum = 0;
+                    for (let k = 0; k < j; k++) {
+                        sum += L[i][k] * L[j][k];
+                    }
+                    
+                    if (i === j) {
+                        const val = A[i][i] - sum;
+                        if (val <= 0) {
+                            throw new Error('La matriz no es definida positiva.');
+                        }
+                        L[i][i] = Math.sqrt(val);
+                    } else {
+                        L[i][j] = (A[i][j] - sum) / L[j][j];
+                    }
+                }
+            }
+            
+            return { L, U: L.map(row => [...row]) }; // U = L^T para Cholesky
+        }
+
+        function solveForward(L, b) {
+            const n = L.length;
+            const y = Array(n).fill(0);
+            for (let i = 0; i < n; i++) {
+                let sum = 0;
+                for (let j = 0; j < i; j++) {
+                    sum += L[i][j] * y[j];
+                }
+                if (Math.abs(L[i][i]) < 1e-10) {
+                    throw new Error('Matriz singular en sustitución hacia adelante.');
+                }
+                y[i] = (b[i] - sum) / L[i][i];
+            }
+            return y;
+        }
+
+        function solveBackward(U, y) {
+            const n = U.length;
+            const x = Array(n).fill(0);
+            for (let i = n - 1; i >= 0; i--) {
+                let sum = 0;
+                for (let j = i + 1; j < n; j++) {
+                    sum += U[i][j] * x[j];
+                }
+                if (Math.abs(U[i][i]) < 1e-10) {
+                    throw new Error('Matriz singular en sustitución hacia atrás.');
+                }
+                x[i] = (y[i] - sum) / U[i][i];
+            }
+            return x;
+        }
+
+        function solveLU() {
+            try {
+                readMatrices();
+                const method = document.getElementById('method').value;
+                let L, U;
+                
+                if (method === 'doolittle') {
+                    ({ L, U } = solveDoolittle());
+                } else if (method === 'crout') {
+                    ({ L, U } = solveCrout());
+                } else {
+                    ({ L, U } = solveCholesky());
+                }
+                
+                // Resolver sistema
+                const y = solveForward(L, b);
+                const x = solveBackward(U, y);
+                
+                // Verificar resultado
+                const verification = A.map((row, i) => 
+                    row.reduce((sum, aij, j) => sum + aij * x[j], 0)
+                );
+                
+                // Mostrar resultados
+                const resultsDiv = document.getElementById('results');
+                resultsDiv.style.display = 'block';
+                
+                let html = `<div class="result-section">
+                    <div class="result-title">✅ Solución del sistema:</div>
+                    <div>${x.map((val, i) => `x<sub>${i+1}</sub> = ${val.toFixed(6)}`).join('<br>')}</div>
+                </div>`;
+                
+                html += `<div class="result-section">
+                    <div class="result-title">📐 Matriz L:</div>
+                    <pre>${formatMatrix(L)}</pre>
+                </div>`;
+                
+                html += `<div class="result-section">
+                    <div class="result-title">📐 Matriz U:</div>
+                    <pre>${formatMatrix(U)}</pre>
+                </div>`;
+                
+                html += `<div class="result-section">
+                    <div class="result-title">🔍 Verificación (A·x ≈ b):</div>
+                    ${verification.map((val, i) => `Ecuación ${i+1}: ${val.toFixed(6)} ≈ ${b[i].toFixed(6)} (error: ${Math.abs(val - b[i]).toExponential(2)})`).join('<br>')}
+                </div>`;
+                
+                resultsDiv.innerHTML = html;
+                
+            } catch (error) {
+                const resultsDiv = document.getElementById('results');
+                resultsDiv.style.display = 'block';
+                resultsDiv.innerHTML = `<div class="error">❌ Error: ${error.message}</div>`;
+            }
+        }
+
+        // Inicializar
+        generateMatrices();
+    </script>
+</body>
+</html>
